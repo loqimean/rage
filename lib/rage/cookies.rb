@@ -1,7 +1,17 @@
 # frozen_string_literal: true
 
-require "base64"
 require "time"
+
+begin
+  require "base64"
+rescue LoadError
+  fail <<~ERR
+
+    Rage depends on `base64` to encode cookies. Ensure the following line is added to your Gemfile:
+    gem "base64"
+
+  ERR
+end
 
 if !defined?(DomainName)
   fail <<~ERR
@@ -233,23 +243,37 @@ class Rage::Cookies
     "#<#{self.class.name} @request_cookies=#{cookies.inspect}"
   end
 
+  # Parse an HTTP Cookie request header into a hash.
+  # When a cookie name appears more than once, the first value is used.
+  #
+  # @param http_cookie [String, nil] the value of the `HTTP_COOKIE` Rack environment entry
+  # @return [Hash<Symbol, String>] the parsed cookie names and unescaped values
+  def self.parse_cookie_header(http_cookie)
+    parsed_cookies = {}
+    return parsed_cookies unless http_cookie
+
+    http_cookie.split(/; */n).each do |cookie|
+      next if cookie.empty?
+      key, value = cookie.split("=", 2).yield_self { |k, _| [k.to_sym, _] }
+      unless parsed_cookies.has_key?(key)
+        parsed_cookies[key] = (Rack::Utils.unescape(value, Encoding::UTF_8) rescue value)
+      end
+    end
+
+    parsed_cookies
+  end
+
   private
 
   def request_cookies
     return @request_cookies if @parsed
 
     @parsed = true
-    if (cookie_header = @env["HTTP_COOKIE"])
-      cookie_header.split(/; */n).each do |cookie|
-        next if cookie.empty?
-        key, value = cookie.split("=", 2).yield_self { |k, _| [k.to_sym, _] }
-        unless @request_cookies.has_key?(key)
-          @request_cookies[key] = (Rack::Utils.unescape(value, Encoding::UTF_8) rescue value)
-        end
-      end
-    end
 
-    @request_cookies
+    cookies = Rage.config.cookie_reader.call(@env) if Rage.config.cookie_reader
+    cookies ||= self.class.parse_cookie_header(@env["HTTP_COOKIE"])
+
+    @request_cookies.replace(cookies.merge(@request_cookies))
   end
 
   protected

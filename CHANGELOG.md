@@ -2,6 +2,21 @@
 
 ### Added
 
+- [OpenAPI] Resolve application array, set, and hash constants as inline enum values in request and response schemas (#419).
+- Add the `cookie_reader` configuration.
+- Set default session path.
+- [Daemon] Reload daemons in development when their source files change (#418).
+
+## [1.29.1] - 2026-11-25
+
+### Fixed
+
+- Reject wildcard CORS origins when `allow_credentials: true` is configured.
+
+## [1.29.0] - 2026-10-23
+
+### Added
+
 - [Deferred] Add `Rage::Deferred.dead_tasks` for listing and inspecting tasks that exhausted their retries.
 - Add low-level `PubSub` API (#399).
 - [Cable] Serialize WS messages per connection (#400).
